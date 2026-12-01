@@ -7,6 +7,8 @@ import {
   makeBoat,
   makeChar,
   makeCoin,
+  makeGuglia,
+  makeMadonnina,
   makeProp,
   makeVehicle,
   mat,
@@ -22,6 +24,11 @@ const MAXX = 5;
 const HALF_W = 22; // i veicoli girano tra -22 e 22
 const HOP = 0.13; // durata del salto, secondi
 const STORE = "attraversa-milano";
+// dopo tanti attraversamenti arriva la piazza del Duomo: in mezzo la Madonnina d'oro col messaggio segreto
+const SACRED = 100; // prima riga della piazza
+const SACRED_ROWS = 7;
+const RELIC_R = SACRED + 4; // la riga della Madonnina (x = 0)
+const SECRET = "piccioncino";
 
 // ---------- renderer, scena, camera ----------
 const canvas = document.getElementById("game") as HTMLCanvasElement;
@@ -166,7 +173,7 @@ function updateSnow(dt: number, t: number) {
 }
 
 // ---------- mondo a corsie ----------
-type LaneType = "parco" | "strada" | "binari" | "naviglio";
+type LaneType = "parco" | "strada" | "binari" | "naviglio" | "piazza";
 type Mover = { obj: THREE.Object3D; x: number; half: number; kind: VehicleKind | "barca"; honk: number };
 type Lane = {
   r: number;
@@ -178,6 +185,7 @@ type Lane = {
   speed: number;
   tram?: { timer: number; active: boolean; warned: boolean; light: THREE.Mesh; mover: Mover };
   foam: THREE.Object3D[];
+  relic?: THREE.Object3D;
 };
 const lanes = new Map<number, Lane>();
 let gen = { next: -8, type: "parco" as LaneType, left: 0, prev: "parco" as LaneType, pathX: 0, waterDir: 1 };
@@ -187,6 +195,7 @@ const GROUND: Record<LaneType, number[]> = {
   strada: [0x535764, 0x535764],
   binari: [0xa69b90, 0xa09489],
   naviglio: [0x3c93bf, 0x3c93bf],
+  piazza: [0xebe5d9, 0xddd5c6],
 };
 
 function difficulty() {
@@ -195,6 +204,12 @@ function difficulty() {
 
 function chooseType(r: number): LaneType {
   if (r < 3) return "parco";
+  if (r >= SACRED && r < SACRED + SACRED_ROWS) {
+    gen.type = "piazza";
+    gen.left = 0;
+    return "piazza";
+  }
+  if (r >= SACRED - 2 && r < SACRED) return "parco"; // si entra in piazza da un giardino
   if (gen.left > 0) {
     gen.left--;
     return gen.type;
@@ -296,7 +311,28 @@ function makeLane(r: number): Lane {
     }
   }
 
-  if (type === "parco") {
+  if (type === "piazza") {
+    // marmo a scacchi, guglie del Duomo ai lati, la Madonnina in mezzo alla riga RELIC_R
+    for (let x = MINX; x <= MAXX; x++)
+      if ((x + r) % 2 === 0) {
+        const t = new THREE.Mesh(box(1, 0.02, 1), mat(0xc9bfae));
+        t.position.set(x, 0.005, 0);
+        group.add(t);
+      }
+    for (let x = -13; x <= 13; x++) {
+      if (x >= MINX && x <= MAXX) continue;
+      if (Math.abs(x) === 6 || rnd() < 0.35) {
+        const gg = makeGuglia(rnd);
+        gg.position.x = x;
+        group.add(gg);
+      }
+    }
+    if (r === RELIC_R && !secretFound) {
+      const m = makeMadonnina();
+      group.add(m);
+      lane.relic = m;
+    }
+  } else if (type === "parco") {
     const prevPath = gen.pathX;
     gen.pathX = clamp(gen.pathX + rint(-1, 1), MINX + 1, MAXX - 1);
     for (let x = -13; x <= 13; x++) {
@@ -439,7 +475,7 @@ function setChar(i: number) {
 }
 
 // ---------- stato ----------
-type State = "title" | "play" | "dead" | "over" | "pause";
+type State = "title" | "play" | "dead" | "over" | "pause" | "segreto";
 let state: State = "title";
 let score = 0;
 let coins = 0;
@@ -451,6 +487,7 @@ let time = 0;
 let overAt = 0;
 let lastBoard: Board | null = null;
 let spazz: { obj: THREE.Object3D; x: number; z: number } | null = null;
+let secretFound = false; // per partita: la Madonnina si prende una volta
 
 function reset() {
   for (const l of lanes.values()) scene.remove(l.group);
@@ -462,6 +499,7 @@ function reset() {
   gen = { next: -8, type: "parco", left: 0, prev: "parco", pathX: 0, waterDir: 1 };
   score = 0;
   coins = 0;
+  secretFound = false;
   camR = 0;
   camX = 0;
   started = false;
@@ -539,6 +577,7 @@ function landHop(h: Hop) {
     pl.x = Math.round(pl.x);
     sfx.land();
     burst(new THREE.Vector3(pl.x, 0.05, -pl.r), 4, [0xffffff, 0xeef3f7], { speed: 1.2, up: 1, size: 0.07, life: 0.35, grav: 3 });
+    if (lane.relic && pl.x === 0) findSecret(lane);
     const c = lane.coins.get(pl.x);
     if (c) {
       lane.group.remove(c);
@@ -585,9 +624,13 @@ function die(how: Death, by?: Mover, lane?: Lane) {
   } else if (how === "tram") {
     sfx.squash();
     sfx.whoosh();
-    burst(pos, 18, colors, { speed: 4, up: 5, size: 0.09, life: 1, grav: 9 });
+    burst(pos, 30, colors, { speed: 4, up: 5, size: 0.09, life: 1.2, grav: 9 });
+    // stirato: schiacciato e tirato lungo i binari dal tram che passa
     const dir = Math.sign(lane?.speed || 1);
-    pl.fly.set(dir * 16, 9, 0);
+    pl.fly.set(dir * 6, 0, 0);
+    pl.model.rotation.set(0, 0, 0);
+    pl.model.scale.set(1.4, 0.1, 1.2);
+    pl.y = 0;
   } else if (how === "acqua" || how === "corrente") {
     sfx.splash();
     burst(new THREE.Vector3(pl.rx, -0.15, -pl.rr), 26, [0xd7eef7, 0x8fd0ee, 0xffffff], { speed: 2.2, up: 5, size: 0.08, life: 0.9, grav: 14 });
@@ -681,6 +724,16 @@ function update(dt: number) {
       if (f.position.x > 22) f.position.x -= 44;
       if (f.position.x < -22) f.position.x += 44;
     }
+    if (lane.relic) {
+      const st = lane.relic.getObjectByName("statua")!;
+      st.rotation.y += dt * 1.2;
+      st.position.y = 0.62 + Math.sin(time * 2) * 0.05;
+      const pulse = 0.8 + Math.sin(time * 4) * 0.2;
+      (lane.relic.getObjectByName("luce") as THREE.PointLight).intensity = 3 * pulse;
+      lane.relic.getObjectByName("alone")!.scale.setScalar(pulse * 1.1);
+      if (Math.floor(time * 6) !== Math.floor((time - dt) * 6))
+        burst(new THREE.Vector3(lane.relic.parent!.position.x + (rnd() - 0.5) * 1.2, 1.2 + rnd(), lane.relic.parent!.position.z), 1, [0xfff0a8, 0xf2c94c], { speed: 0.4, up: 0.8, size: 0.05, life: 0.9, grav: -0.5 });
+    }
     for (const c of lane.coins.values()) {
       c.rotation.y += dt * 3;
       c.position.y = 0.45 + Math.sin(time * 3 + c.position.x) * 0.06;
@@ -756,10 +809,11 @@ function update(dt: number) {
   if (pl.dead) {
     pl.deadT += dt;
     if (pl.dead === "tram") {
-      pl.rx += pl.fly.x * dt;
-      pl.y += pl.fly.y * dt;
-      pl.fly.y -= 20 * dt;
-      pl.obj.rotation.z += dt * 14;
+      // si allunga sempre di più mentre il tram lo trascina, poi resta lì
+      const k = Math.min(1, pl.deadT / 0.5);
+      pl.rx += pl.fly.x * dt * (1 - k);
+      pl.model.scale.set(1.4 + k * 2.6, 0.1 - k * 0.04, 1.2 - k * 0.35);
+      pl.model.position.x = -Math.sign(pl.fly.x) * k * 1.1;
     } else if (pl.dead === "acqua" || pl.dead === "corrente") {
       pl.y = damp(pl.y, -1.2, 5, dt);
       if (pl.boat) pl.rx = pl.boat.x + pl.boatOff;
@@ -834,6 +888,8 @@ const ui = {
   title: $("title"),
   over: $("over"),
   pause: $("pause"),
+  secret: $("segreto"),
+  secretWord: $("segreto-parola"),
   charName: $("char-name"),
   charLock: $("char-lock"),
   reason: $("reason"),
@@ -950,6 +1006,28 @@ function retry() {
   state = "play";
 }
 
+function findSecret(lane: Lane) {
+  const m = lane.relic!;
+  lane.group.remove(m);
+  lane.relic = undefined;
+  secretFound = true;
+  store("segreto", 1);
+  sfx.record();
+  burst(new THREE.Vector3(pl.x, 0.8, -pl.r), 60, [0xf2c94c, 0xfff0a8, 0xffffff], { speed: 4, up: 6, size: 0.08, life: 1.4, grav: 5 });
+  shake = 0.25;
+  pl.queue = [];
+  state = "segreto";
+  ui.secretWord.textContent = SECRET.toUpperCase();
+  ui.secret.hidden = false;
+}
+
+function closeSecret() {
+  if (state !== "segreto") return;
+  state = "play";
+  ui.secret.hidden = true;
+  last = performance.now();
+}
+
 function togglePause() {
   if (state === "play") {
     state = "pause";
@@ -983,6 +1061,7 @@ $("menu").addEventListener("click", () => {
   if (performance.now() - overAt > 300) showTitle();
 });
 $("resume").addEventListener("click", togglePause);
+$("segreto-ok").addEventListener("click", closeSecret);
 ui.nick.addEventListener("submit", (e) => {
   e.preventDefault();
   setNick(ui.nickInput.value);
@@ -1034,6 +1113,13 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   if (state === "pause") return;
+  if (state === "segreto") {
+    if (e.code === "Space" || e.code === "Enter") {
+      e.preventDefault();
+      closeSecret();
+    }
+    return;
+  }
   if (dir) {
     e.preventDefault();
     initAudio();

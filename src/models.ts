@@ -331,3 +331,47 @@ export function makeCoin(): THREE.Group {
   add(g, cyl(0.14, 0.14, 0.07, 12), mat(0xc9ccd4, { emissive: 0x202020 }), [0, 0, 0], undefined, [Math.PI / 2, 0, 0]);
   return g;
 }
+
+// ---------- area sacra: la Madonnina d'oro sulla guglia ----------
+/** La Madonnina, dorata e luminosa, sulla sua guglia di marmo: si prende saltandoci sopra. */
+export function makeMadonnina(): THREE.Group {
+  const g = new THREE.Group();
+  const marble = 0xf1ece2;
+  const gold = mat(0xf2c14e, { emissive: 0x8a5a00 });
+  add(g, box(0.8, 0.12, 0.8), marble, [0, 0.06, 0]);
+  add(g, cyl(0.22, 0.3, 0.5, 8), marble, [0, 0.37, 0]);
+  const statue = new THREE.Group();
+  statue.name = "statua";
+  statue.position.y = 0.62;
+  add(statue, cone(0.22, 0.62, 8), gold, [0, 0.31, 0]); // il manto
+  add(statue, sph(0.1, 8, 6), gold, [0, 0.7, 0]); // il capo
+  add(statue, cyl(0.02, 0.02, 0.5, 5), gold, [0.16, 0.6, 0], undefined, [0, 0, -0.5]); // l'asta
+  add(statue, cone(0.05, 0.1, 5), gold, [0.29, 0.83, 0], undefined, [0, 0, -0.5]);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const r = add(statue, box(0.03, 0.14, 0.03), gold, [Math.cos(a) * 0.15, 0.86 + Math.sin(a) * 0.0, Math.sin(a) * 0.15], undefined, [0, -a, 0.3]);
+    r.castShadow = false; // la corona di raggi
+  }
+  g.add(statue);
+  const halo = new THREE.Mesh(sph(0.55, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.22, depthWrite: false }));
+  halo.name = "alone";
+  halo.position.y = 1.05;
+  g.add(halo);
+  const light = new THREE.PointLight(0xffd27a, 3, 5, 1.5);
+  light.name = "luce";
+  light.position.y = 1.2;
+  g.add(light);
+  return g;
+}
+
+/** Guglia di marmo del Duomo, per il bordo della piazza. */
+export function makeGuglia(rnd = Math.random): THREE.Group {
+  const g = new THREE.Group();
+  const h = 1.4 + rnd() * 0.8;
+  add(g, box(0.5, 0.3, 0.5), 0xe6e0d4, [0, 0.15, 0]);
+  add(g, box(0.32, h, 0.32), 0xf1ece2, [0, 0.3 + h / 2, 0]);
+  for (const [x, z] of [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]] as const) add(g, cone(0.06, 0.4, 5), 0xf1ece2, [x, 0.5 + h * 0.6, z]);
+  add(g, cone(0.17, 0.6, 6), 0xf1ece2, [0, 0.6 + h, 0]);
+  add(g, sph(0.05, 5, 4), mat(0xf2c14e, { emissive: 0x6a4a00 }), [0, 0.93 + h, 0]);
+  return g;
+}

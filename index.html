@@ -144,6 +144,12 @@
       #rank { font-weight: 900; font-size: 14px; opacity: 0.8; }
       .row { display: flex; gap: 10px; justify-content: center; }
       @keyframes pulse { to { transform: scale(1.08); } }
+      #segreto { justify-content: center; gap: 14px; background: radial-gradient(circle, rgba(255, 224, 138, 0.55), rgba(31, 36, 48, 0.45)); }
+      .secret { display: grid; gap: 6px; text-align: center; min-width: min(340px, 92vw); animation: pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1); }
+      .secret p { margin: 0; font-weight: 900; }
+      .secret-head { font-family: "Lilita One", sans-serif; font-size: clamp(30px, 7vmin, 46px); color: #c9961a; }
+      #segreto-parola { font-family: "Lilita One", sans-serif; font-size: clamp(36px, 9vmin, 60px); color: var(--red); letter-spacing: 0.04em; animation: pulse 0.6s ease-in-out infinite alternate; }
+      @keyframes pop { from { transform: scale(0.4); opacity: 0; } }
       #pause { justify-content: center; gap: 14px; background: rgba(31, 36, 48, 0.35); }
       #pause h2 { margin: 0; font-size: 56px; font-weight: 400; }
 
@@ -208,6 +214,15 @@
         <button id="menu" class="big" type="button" style="background: var(--paper)">PERSONAGGI</button>
       </div>
       <p class="hint outline" style="color: #fff">Spazio per riprovare</p>
+    </div>
+
+    <div id="segreto" class="screen" hidden>
+      <div class="panel secret">
+        <div class="secret-head">CONGRATULAZIONI!</div>
+        <p>Hai scoperto il messaggio segreto:</p>
+        <div id="segreto-parola">&nbsp;</div>
+      </div>
+      <button id="segreto-ok" class="big" type="button">CONTINUA</button>
     </div>
 
     <div id="pause" class="screen" hidden>
