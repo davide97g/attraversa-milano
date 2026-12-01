@@ -33,5 +33,5 @@ Musica, suoni e modelli 3D generati nel codice.
 
 ---
 
-Day 8 of "Videogames of my childhood". You're a pigeon crossing Milan in December: roads, trams and canals. Arrows to hop.
+Day 2 of "Videogames of my childhood". You're a pigeon crossing Milan in December: roads, trams and canals. Arrows to hop.
 ```
