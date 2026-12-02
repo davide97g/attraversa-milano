@@ -124,24 +124,76 @@
         box-shadow: 0 5px 0 var(--ink);
         padding: 14px 16px;
       }
-      .board { list-style: none; margin: 6px 0 0; padding: 0; font-weight: 900; font-size: 14px; min-width: 170px; }
-      .board li { display: grid; grid-template-columns: 2em 1fr auto; gap: 8px; padding: 2px 0; text-align: left; }
-      .board li span { opacity: 0.55; }
-      .board li em { font-style: normal; }
-      .board li.me { color: #b5461f; }
-      .board li.empty { display: block; opacity: 0.6; font-size: 12px; text-align: center; }
-      .board-head { font-family: "Lilita One", sans-serif; font-size: 16px; letter-spacing: 0.04em; }
-      #title-board { position: fixed; left: var(--pad); bottom: max(16px, env(safe-area-inset-bottom)); }
-      @media (max-width: 820px), (max-height: 560px) { #title-board { display: none; } }
+      /* classifica "A · Podio" */
+      .board { --gold: #e8b52a; --silver: #b9c0cc; --bronze: #c98a4b; --muted: #6b7280; font-weight: 900; text-align: left; }
+      .board-head { font-family: "Lilita One", sans-serif; font-size: 16px; letter-spacing: 0.04em; text-align: center; }
+      .board-empty { margin: 8px 0 4px; font-size: 12px; text-align: center; color: var(--muted); }
+      .podium { display: grid; grid-template-columns: 1fr 1.1fr 1fr; align-items: end; gap: 6px; padding: 8px 12px 0; }
+      .pod { text-align: center; min-width: 0; }
+      .pod .who { font-size: 13px; }
+      .pod .who b { justify-content: center; }
+      .pod .pts { font-family: "Lilita One", sans-serif; font-size: 17px; line-height: 1.1; }
+      .pod .block {
+        margin-top: 4px; border: 3px solid var(--ink); border-bottom: 0; border-radius: 10px 10px 0 0;
+        display: grid; place-items: center; font-family: "Lilita One", sans-serif; font-size: 26px; color: #fff;
+        text-shadow: 0 2px 0 var(--ink);
+      }
+      .pod.p1 .block { height: 74px; background: var(--gold); }
+      .pod.p2 .block { height: 52px; background: var(--silver); }
+      .pod.p3 .block { height: 38px; background: var(--bronze); }
+      .pod.me .who b i { color: #b5461f; }
+      .crown { font-size: 18px; line-height: 1; }
+      .board b { display: flex; align-items: center; gap: 5px; min-width: 0; font-weight: 900; }
+      .board b i { font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+      .board b.anon i { color: var(--muted); font-weight: 700; }
+      .pill { flex: none; font-size: 11px; font-weight: 900; border: 2px solid var(--ink); border-radius: 999px; padding: 0 7px; background: var(--tram); color: var(--ink); line-height: 1.4; }
+      .list { list-style: none; margin: 0; padding: 4px 12px 10px; border-top: 3px solid var(--ink); }
+      .list li { display: grid; grid-template-columns: 2.1em minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 4px 4px; font-size: 15px; border-bottom: 2px dashed rgba(31, 36, 48, 0.12); }
+      .list li:last-child { border-bottom: 0; }
+      .list li span { color: var(--muted); }
+      .list li em { font-style: normal; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 17px; }
+      .list li.gap { display: block; text-align: center; color: var(--muted); padding: 0; border: 0; letter-spacing: 0.3em; line-height: 1.2; }
+      .list li.me { background: #ffe7b8; border: 2px solid var(--ink); border-radius: 10px; margin: 2px -4px; padding: 4px 8px; }
+      .list li.me b i { color: #b5461f; }
+      .next { font-size: 12px; text-align: center; padding: 0 12px 10px; color: #2f7a4a; }
+      .podium + .next { border-top: 3px solid var(--ink); padding-top: 8px; }
+
+      #title-board { position: fixed; left: var(--pad); bottom: max(16px, env(safe-area-inset-bottom)); width: 290px; padding: 10px 0 0; }
+      #title-board .podium { padding: 4px 10px 0; }
+      #title-board .pod .who { font-size: 12px; }
+      #title-board .pod .pts { font-size: 14px; }
+      #title-board .pod.p1 .block { height: 44px; }
+      #title-board .pod.p2 .block { height: 32px; }
+      #title-board .pod.p3 .block { height: 24px; }
+      #title-board .pod .block { font-size: 18px; }
+      #title-board .list { padding: 2px 10px 6px; }
+      #title-board .list li { font-size: 13px; padding: 2px 4px; }
+      #title-board .list li em { font-size: 14px; }
+      #title-board .list li.me { padding: 2px 8px; }
+      /* telefono: podio mini sotto il titolo (lì c'è solo strada), più la tua riga; i comandi restano liberi */
+      @media (max-width: 820px) {
+        #title-board { position: static; width: min(300px, 100%); margin-top: 10px; padding-top: 6px; }
+        #title-board .board-head { font-size: 13px; }
+        #title-board .pod.p1 .block { height: 36px; }
+        #title-board .pod.p2 .block { height: 28px; }
+        #title-board .pod.p3 .block { height: 22px; }
+        #title-board .pod .block { font-size: 14px; border-radius: 8px 8px 0 0; }
+        #title-board .crown { font-size: 14px; }
+        #title-board .list li:not(.me) { display: none; }
+        #title-board .list:not(:has(.me)) { display: none; }
+        #title-board .list { padding: 4px 10px 6px; }
+      }
+      @media (max-width: 820px) and (max-height: 739px), (max-height: 560px) { #title-board { display: none; } }
 
       #over { justify-content: center; gap: 10px; background: rgba(31, 36, 48, 0.25); }
       #reason { font-size: clamp(30px, 7vmin, 54px); color: var(--tram); }
-      .result { display: grid; gap: 4px; min-width: min(320px, 92vw); }
-      #final { font-family: "Lilita One", sans-serif; font-size: 64px; line-height: 1; }
-      #final-best { font-weight: 900; }
-      #final-best.record { color: var(--red); animation: pulse 0.6s ease-in-out infinite alternate; }
-      #unlock { font-weight: 900; color: #2f7a4a; }
-      #rank { font-weight: 900; font-size: 14px; opacity: 0.8; }
+      .result { width: min(360px, 100%); padding: 0; overflow: hidden; }
+      .a-score { display: flex; justify-content: space-between; align-items: center; padding: 10px 16px 4px; }
+      #final { font-family: "Lilita One", sans-serif; font-size: 54px; line-height: 1; }
+      #final-best { text-align: right; font-weight: 900; font-size: 13px; }
+      #final-best b { display: block; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 22px; color: var(--red); }
+      #final-best.record { animation: pulse 0.6s ease-in-out infinite alternate; transform-origin: right; }
+      #unlock { font-weight: 900; color: #2f7a4a; padding: 0 16px; }
       .row { display: flex; gap: 10px; justify-content: center; }
       @keyframes pulse { to { transform: scale(1.08); } }
       #segreto { justify-content: center; gap: 14px; background: radial-gradient(circle, rgba(255, 224, 138, 0.55), rgba(31, 36, 48, 0.45)); }
@@ -157,7 +209,11 @@
         .logo { margin-top: 0; }
         .logo .b { font-size: 48px; }
         .tag { display: none; }
-        #final { font-size: 44px; }
+        #final { font-size: 40px; }
+        .pod.p1 .block { height: 40px; }
+        .pod.p2 .block { height: 30px; }
+        .pod.p3 .block { height: 22px; }
+        .pod .block { font-size: 18px; }
       }
     </style>
   </head>
@@ -178,6 +234,10 @@
     <div id="title" class="screen">
       <h1 class="logo outline"><span class="a">ATTRAVERSA</span><span class="b">MILANO</span></h1>
       <p class="tag">Strade, tram e Navigli. Dicembre, nevica.</p>
+      <div id="title-board" class="panel">
+        <div class="board-head">CLASSIFICA</div>
+        <div id="board-title-body" class="board"></div>
+      </div>
       <div class="spacer"></div>
       <div class="picker">
         <button id="char-prev" type="button" aria-label="Personaggio precedente">◀</button>
@@ -191,23 +251,19 @@
           <button id="play" class="big" type="button">GIOCA</button>
         </form>
         <p class="hint">Frecce o WASD per saltare · tocca o scorri sul telefono</p>
-        <p class="small">Il nick lo vede solo Davide, la classifica pubblica è anonima.</p>
-      </div>
-      <div id="title-board" class="panel">
-        <div class="board-head">CLASSIFICA</div>
-        <ol id="board-title-list" class="board"></ol>
+        <p class="small">Il nick compare in classifica.</p>
       </div>
     </div>
 
     <div id="over" class="screen" hidden>
       <div id="reason" class="outline">SPIACCICATO!</div>
       <div class="panel result">
-        <div id="final">0</div>
-        <div id="final-best">Record 0</div>
+        <div class="a-score">
+          <div id="final">0</div>
+          <div id="final-best">RECORD<b>0</b></div>
+        </div>
         <div id="unlock" hidden></div>
-        <div id="rank">&nbsp;</div>
-        <div class="board-head">CLASSIFICA</div>
-        <ol id="board-over" class="board"></ol>
+        <div id="board-over" class="board"></div>
       </div>
       <div class="row">
         <button id="retry" class="big" type="button">RIPROVA</button>

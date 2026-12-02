@@ -16,7 +16,7 @@ import {
   type PropKind,
   type VehicleKind,
 } from "./models";
-import { board, player, setNick, submit, type Board } from "./scores";
+import { board, player, setNick, shownName, submit, type Board, type Row } from "./scores";
 
 // ---------- costanti ----------
 const MINX = -5;
@@ -486,6 +486,7 @@ let shake = 0;
 let time = 0;
 let overAt = 0;
 let lastBoard: Board | null = null;
+let titleBoard: Board | null = null;
 let spazz: { obj: THREE.Object3D; x: number; z: number } | null = null;
 let secretFound = false; // per partita: la Madonnina si prende una volta
 
@@ -895,9 +896,8 @@ const ui = {
   reason: $("reason"),
   final: $("final"),
   finalBest: $("final-best"),
-  rank: $("rank"),
   unlock: $("unlock"),
-  boardTitle: $("board-title"),
+  boardTitle: $("board-title-body"),
   boardOver: $("board-over"),
   mute: $("mute"),
   nick: $<HTMLFormElement>("nick"),
@@ -910,17 +910,51 @@ function hud() {
   ui.coins.textContent = String(bank);
 }
 
-function renderBoard(el: HTMLElement, b: Board | null) {
+const esc = (t: string) =>
+  t.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+const TU = '<span class="pill">TU</span>';
+// nome (troncato con … dal CSS) + pillola TU sulla propria riga; senza nick in grigio
+const who = (r: { tag: string; name: string | null }, me?: boolean) =>
+  `<b class="${r.name ? "" : "anon"}"><i>${esc(shownName(r))}</i>${me ? TU : ""}</b>`;
+
+// Classifica "A · Podio": i primi 3 sul podio (2° a sinistra, 1° al centro), sotto la lista fino a `upTo`,
+// poi ··· e la tua riga se sei più giù, e quanto manca per superare chi ti sta sopra.
+function renderBoard(el: HTMLElement, b: Board | null, upTo: number, mini = false) {
   if (!b || !b.rows.length) {
-    el.innerHTML = b ? "<li class='empty'>Nessuno ancora: il primo sei tu</li>" : "<li class='empty'>Classifica offline</li>";
+    el.innerHTML = `<p class="board-empty">${b ? "Nessuno ancora: il primo sei tu" : "Classifica offline"}</p>`;
     return;
   }
-  el.innerHTML = b.rows
-    .map((r) => `<li class="${r.me ? "me" : ""}"><span>${r.rank}</span><b>${r.me ? "TU" : r.tag}</b><em>${r.score}</em></li>`)
-    .join("");
-  if (b.me && b.me.rank && !b.rows.some((r) => r.me))
-    el.innerHTML += `<li class="me"><span>${b.me.rank}</span><b>TU</b><em>${b.me.score}</em></li>`;
+  const pod = (r: Row | undefined, p: number) =>
+    r
+      ? `<div class="pod p${p}${r.me ? " me" : ""}">${p === 1 ? '<div class="crown" aria-hidden="true">👑</div>' : ""}` +
+        `<div class="who">${who(r, r.me)}</div><div class="pts">${r.score}</div><div class="block">${p}</div></div>`
+      : "<div></div>";
+  const [r1, r2, r3] = b.rows;
+  let html = `<div class="podium">${pod(r2, 2)}${pod(r1, 1)}${pod(r3, 3)}</div>`;
+  const li = (rank: number, r: { tag: string; name: string | null; score: number }, me?: boolean) =>
+    `<li class="${me ? "me" : ""}"><span>${rank}</span>${who(r, me)}<em>${r.score}</em></li>`;
+  const list = b.rows.slice(3, upTo).map((r) => li(r.rank, r, r.me));
+  const shown = b.rows.slice(0, upTo).some((r) => r.me);
+  if (b.me && b.me.rank && !shown) {
+    const last = Math.min(upTo, b.rows.length);
+    if (b.me.rank > last + 1) list.push('<li class="gap">···</li>');
+    list.push(li(b.me.rank, b.me, true));
+  }
+  if (list.length) html += `<ol class="list">${list.join("")}</ol>`;
+  if (!mini && b.me && b.me.rank) {
+    const msg =
+      b.me.rank === 1
+        ? "Sei in testa!"
+        : b.next
+          ? `+${b.next.score - b.me.score + 1} punti e superi "${esc(shownName(b.next))}" (${b.next.rank}°)`
+          : "";
+    if (msg) html += `<div class="next">${msg}</div>`;
+  }
+  el.innerHTML = html;
 }
+// quante posizioni stanno a schermo nella fine partita (almeno fino al 6°)
+const overRows = () => (innerHeight >= 900 ? 10 : innerHeight >= 760 ? 8 : innerHeight >= 640 ? 6 : 3);
+const titleRows = () => (innerWidth > 820 && innerHeight > 700 ? 6 : 5);
 
 function showChar() {
   const c = CHARS[charIdx];
@@ -949,7 +983,10 @@ function showTitle() {
   ui.pause.hidden = true;
   ui.nickInput.value = player().nick || "";
   showChar();
-  void board(5).then((b) => renderBoard($("board-title-list"), b));
+  void board(10).then((b) => {
+    titleBoard = b;
+    renderBoard(ui.boardTitle, b, titleRows(), true);
+  });
 }
 
 function startGame(): boolean {
@@ -979,7 +1016,7 @@ async function gameOver() {
   }
   ui.reason.textContent = DEATH_TEXT[pl.dead ?? "strada"];
   ui.final.textContent = String(score);
-  ui.finalBest.textContent = isRecord && score > 0 ? "NUOVO RECORD!" : `Record ${best}`;
+  ui.finalBest.innerHTML = isRecord && score > 0 ? "NUOVO<b>RECORD!</b>" : `RECORD<b>${best}</b>`;
   ui.finalBest.classList.toggle("record", isRecord && score > 0);
   ui.unlock.hidden = after <= before;
   if (after > before) {
@@ -987,16 +1024,12 @@ async function gameOver() {
     setTimeout(() => sfx.unlock(), 500);
   } else if (isRecord && score > 0) setTimeout(() => sfx.record(), 400);
   else sfx.over();
-  ui.rank.textContent = " ";
   ui.over.hidden = false;
   hud();
-  renderBoard(ui.boardOver, lastBoard);
-  if (score > 0) {
-    const rank = await submit(score, score, coins);
-    if (rank && state === "over") ui.rank.textContent = `Sei ${rank}° in classifica`;
-  }
-  lastBoard = await board(5);
-  if (state === "over") renderBoard(ui.boardOver, lastBoard);
+  renderBoard(ui.boardOver, lastBoard, overRows());
+  if (score > 0) await submit(score, score, coins);
+  lastBoard = await board(10);
+  if (state === "over") renderBoard(ui.boardOver, lastBoard, overRows());
 }
 
 function retry() {
@@ -1163,6 +1196,11 @@ function frame(now: number) {
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
+
+window.addEventListener("resize", () => {
+  if (state === "title") renderBoard(ui.boardTitle, titleBoard, titleRows(), true);
+  if (state === "over") renderBoard(ui.boardOver, lastBoard, overRows());
+});
 
 showTitle();
 requestAnimationFrame(frame);
