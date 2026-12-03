@@ -24,7 +24,7 @@ Sei un piccione e Milano non si ferma per te. Attraversa strade piene di Vespe e
 Raccogli le monete per sbloccare la papera, il gatto del Naviglio, il pinguino in sciarpa e il panettone.
 
 CLASSIFICA
-Prima di giocare scegli un nick (o lascialo vuoto). La classifica pubblica è anonima, il nick lo vedo solo io.
+Prima di giocare scegli un nick (o lascialo vuoto): il nick compare in classifica, senza nick sei "Piccione #TAG".
 
 COMANDI
 Frecce o WASD per saltare, M audio, P pausa. Da telefono: tocca per andare avanti, scorri per cambiare direzione.
